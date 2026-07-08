@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucky Draw</title>
+    <style>
+        :root {
+            --primary: #ff4757;
+            --primary-hover: #ff6b81;
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --text: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+        }
+
+        .container {
+            background: var(--card-bg);
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            text-align: center;
+            width: 100%;
+            max-width: 450px;
+            position: relative;
+        }
+
+        h1 {
+            margin-top: 0;
+            color: #ff4757;
+            font-size: 2.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px rgba(255, 71, 87, 0.3);
+        }
+
+        /* Wheel Container */
+        .wheel-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 2rem auto;
+        }
+
+        /* The Ticker / Pointer */
+        .pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-top: 30px solid #fbc531;
+            z-index: 10;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 8px solid #334155;
+            position: relative;
+            overflow: hidden;
+            transition: transform 4s cubic-bezier(0.1, 0.8, 0.1, 1);
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .center-hub {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            background: #f8fafc;
+            border-radius: 50%;
+            z-index: 5;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        /* Draw Button */
+        .draw-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 2.5rem;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(255, 71, 87, 0.4);
+            transition: all 0.2s ease;
+            width: 80%;
+            text-transform: uppercase;
+        }
+
+        .draw-btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+        }
+
+        .draw-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .draw-btn:disabled {
+            background: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Backdrop & Winner Modal */
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal {
+            background: #1e293b;
+            padding: 3rem;
+            border-radius: 20px;
+            border: 3px solid #fbc531;
+            text-align: center;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 30px rgba(251, 197, 49, 0.3);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .modal h2 {
+            color: #fbc531;
+            margin-0: 0;
+            font-size: 1.8rem;
+            text-transform: uppercase;
+        }
+
+        .winner-name {
+            font-size: 3.5rem;
+            font-weight: 800;
+            margin: 1rem 0;
+            color: #fff;
+            text-shadow: 0 0 15px rgba(255,255,255,0.5);
+        }
+
+        .close-btn {
+            background: #334155;
+            color: white;
+            border: none;
+            padding: 0.5rem 1.5rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        .close-btn:hover { background: #475569; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Lucky Draw</h1>
+        
+        <div class="wheel-container">
+            <div class="pointer"></div>
+            <div class="center-hub"></div>
+            <canvas class="wheel" id="wheelCanvas" width="300" height="300"></canvas>
+        </div>
+
+        <button class="draw-btn" id="drawBtn">Spin to Win!</button>
+    </div>
+
+    <div class="overlay" id="overlay">
+        <div class="modal">
+            <h2>🎉 We Have A Winner! 🎉</h2>
+            <div class="winner-name" id="winnerDisplay">Peter</div>
+            <button class="close-btn" id="closeBtn">Done</button>
+        </div>
+    </div>
+
+    <script>
+        const names = ["Peter", "Channy", "Detta", "Amy", "Kitty"];
+        // Distinct vibrant colors for the wheel segments
+        const colors = ["#ff4757", "#2ed573", "#1e90ff", "#ffa502", "#9b59b6"]; 
+        
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const drawBtn = document.getElementById('drawBtn');
+        const overlay = document.getElementById('overlay');
+        const winnerDisplay = document.getElementById('winnerDisplay');
+        const closeBtn = document.getElementById('closeBtn');
+
+        const size = canvas.width;
+        const center = size / 2;
+        const numSegments = names.length;
+        const anglePerSegment = (2 * Math.PI) / numSegments;
+        
+        let currentRotation = 0;
+
+        // Draw the wheel onto the canvas canvas
+        function drawWheel() {
+            ctx.clearRect(0, 0, size, size);
+            
+            for (let i = 0; i < numSegments; i++) {
+                const startAngle = i * anglePerSegment;
+                const endAngle = startAngle + anglePerSegment;
+                
+                // Draw Segment Pie
+                ctx.beginPath();
+                ctx.moveTo(center, center);
+                ctx.arc(center, center, center, startAngle, endAngle);
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                ctx.stroke();
+                ctx.closePath();
+                
+                // Draw Names Text
+                ctx.save();
+                ctx.translate(center, center);
+                // Rotate to the center of the current pie segment
+                ctx.rotate(startAngle + anglePerSegment / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 16px sans-serif";
+                // Offset text outward from center hub
+                ctx.fillText(names[i], center - 25, 6);
+                ctx.restore();
+            }
+        }
+
+        function spin() {
+            drawBtn.disabled = true;
+            
+            // Generate a random additional spin amount (3 to 6 full rotations)
+            const extraDegrees = Math.floor(Math.random() * 360);
+            const totalRotations = 5 * 360 + extraDegrees; 
+            currentRotation += totalRotations;
+
+            // Apply style rotation
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+            // Calculate exact winner based on rotation result
+            // Pointer is fixed at top center (270 degrees or -90 degrees in standard math coords)
+            setTimeout(() => {
+                const actualDroppedAngle = (currentRotation % 360);
+                
+                // The canvas rotates clockwise, meaning the math needs to track backwards from top index.
+                // Shift angle calculation so 0 points up towards the ticker.
+                let targetAngle = (270 - actualDroppedAngle + 360) % 360;
+                
+                // Find matching index segment
+                const segmentDegrees = 360 / numSegments;
+                const winningIndex = Math.floor(targetAngle / segmentDegrees);
+                
+                // Display Result
+                winnerDisplay.textContent = names[winningIndex];
+                overlay.style.display = 'flex';
+                drawBtn.disabled = false;
+            }, 4000); // Must match CSS transition delay (4s)
+        }
+
+        // Initialize Webapp
+        drawWheel();
+
+        // Listeners
+        drawBtn.addEventListener('click', spin);
+        closeBtn.addEventListener('click', () => {
+            overlay.style.display = 'none';
+        });
+    </script>
+</body>
+</html>
